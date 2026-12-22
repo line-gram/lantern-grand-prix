@@ -1,0 +1,26 @@
+/* Lantern Grand Prix page shell: the game itself is one canvas. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #14102b; }
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+#stage { width: min(1280px, 100vw); }
+#game {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #241a4d;
+  border-radius: 6px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+}
+#fallback {
+  color: #cfc6f2;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 10px 18px 18px;
+}
