@@ -772,6 +772,76 @@ function drawItemIcon(ctx, key, cx, cy, s) {
   ctx.restore();
 }
 
+// Off-screen rival indicators: a rival alongside or just behind the
+// player is outside the chase camera's view, so without a cue the
+// first sign of them is a bump. Each such rival gets a small arrow
+// pill at the screen edge on their side, in their kart colour with
+// their initial; the closest rival sits nearest the middle height
+// and further ones stack away from it. Rivals the camera already
+// shows clearly (projected well inside the frame) get no arrow.
+function drawRivalIndicators(ctx, world) {
+  if (world.phase !== 'race') return;
+  const p = world.player;
+  const sides = { '-1': [], '1': [] };
+  for (const rival of world.rivals) {
+    const gap = rival.distance - p.distance;
+    if (gap < -2600 || gap > 400) continue;
+    const side = rival.offset >= p.offset ? 1 : -1;
+    // Rough projection ignoring curve/hill offsets: enough to tell
+    // whether this kart is already plainly on screen.
+    const camZ = PLAYER_Z + gap;
+    if (camZ > 120) {
+      const scale = CAM_DEPTH / camZ;
+      const approxX = W / 2 + scale * (rival.offset - p.offset) * ROAD_W * W / 2;
+      if (approxX > 90 && approxX < W - 90) continue;
+    }
+    sides[side].push({ rival, gap });
+  }
+  for (const side of [-1, 1]) {
+    const list = sides[side].sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
+    if (!list.length) continue;
+    // Keep the stack clear of the standings tower / item slot on the
+    // right and the minimap on the left.
+    const bandTop = side > 0 ? 424 : 140;
+    const bandBottom = side > 0 ? 564 : 508;
+    const spacing = Math.min(52, Math.max(36, (bandBottom - bandTop) / list.length));
+    const stackH = spacing * (list.length - 1) + 40;
+    let top = clamp(H * 0.66 - stackH / 2, bandTop, Math.max(bandTop, bandBottom - stackH));
+    for (const { rival, gap } of list) {
+      const closeness = 1 - clamp(Math.abs(gap) / 2600, 0, 1);
+      const pulse = Math.abs(gap) < 650 ? 0.12 * Math.sin(world.time * 7) : 0;
+      ctx.globalAlpha = clamp(0.55 + closeness * 0.45 + pulse, 0.4, 1);
+      const pillW = 68;
+      const pillH = 40;
+      const x = side < 0 ? 12 : W - 12 - pillW;
+      const cy = top + pillH / 2;
+      ctx.fillStyle = 'rgba(24,16,52,0.72)';
+      roundRect(ctx, x, top, pillW, pillH, 12);
+      ctx.fill();
+      ctx.strokeStyle = rival.kart;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Arrowhead pointing out toward the rival's side.
+      const tipX = side < 0 ? x + 10 : x + pillW - 10;
+      const baseX = side < 0 ? x + 26 : x + pillW - 26;
+      ctx.fillStyle = rival.kart;
+      ctx.beginPath();
+      ctx.moveTo(tipX, cy);
+      ctx.lineTo(baseX, cy - 10);
+      ctx.lineTo(baseX, cy + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PAL.paper;
+      ctx.font = 'bold 20px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(rival.name.charAt(0), side < 0 ? x + 46 : x + pillW - 46, cy + 1);
+      top += spacing;
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
 function drawHud(ctx, world) {
   const p = world.player;
 
@@ -901,6 +971,8 @@ function drawHud(ctx, world) {
     roundRect(ctx, W / 2 - 90, H - 44, 180 * frac, 13, 7);
     ctx.fill();
   }
+
+  drawRivalIndicators(ctx, world);
 
   // Banner announcements, centre screen.
   if (world.banner && world.time < world.bannerUntil) {
